@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from datetime import datetime
 
 import pytest
+from factory.base import Factory
+from factory.declarations import LazyAttribute, Sequence
 
 # Permite testar a aplicação FastAPI sem precisar iniciar um servidor.
 from fastapi.testclient import TestClient
@@ -24,6 +26,15 @@ from fast_zero.app import app
 from fast_zero.database import get_session
 from fast_zero.models import User, table_registry
 from fast_zero.security import get_password_hash
+
+
+class UserFactory(Factory):
+    class Meta:
+        model = User
+
+    username = Sequence(lambda n: f'test{n}')
+    email = LazyAttribute(lambda obj: f'{obj.username}@example.com')
+    password = Sequence(lambda n: get_password_hash(f'password{n}'))
 
 
 # Fixture que disponibiliza um cliente de testes para a aplicação.
@@ -118,17 +129,26 @@ def mock_time():
 
 @pytest.fixture
 def user(session: Session):
-    password = '1234'
-    user = User(
-        username='Teste',
-        email='Teste@teste.com',
-        password=get_password_hash(password),
-    )
+    pwd = '1234'
+    user = UserFactory(password=get_password_hash(pwd))
     session.add(user)
     session.commit()
     session.refresh(user)
 
-    user.clean_password = password  # type: ignore
+    user.clean_password = pwd  # type: ignore
+
+    return user
+
+
+@pytest.fixture
+def other_user(session: Session):
+    pwd = '1234'
+    user = UserFactory(password=get_password_hash(pwd))
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    user.clean_password = pwd  # type: ignore
 
     return user
 

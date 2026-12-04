@@ -3,7 +3,8 @@ from http import HTTPStatus
 
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
-from jwt import DecodeError, decode, encode
+from jwt import decode, encode
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -53,15 +54,26 @@ def get_current_user(
         detail='Could not validate credentilas',
         headers={'WWW-Authenticate': 'Bearer'},
     )
+
     try:
         payload = decode(
-            token, settings.SECRET_KEY, algorithms=settings.ALGORITHM
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         subject_email = payload.get('sub')
         if not subject_email:
             raise credentials_exception
-    except DecodeError:
+    except ExpiredSignatureError:  # precisa vir antes de InvalidTokenError
+        raise HTTPException(
+            status_code=HTTPStatus.UNAUTHORIZED,
+            detail='Token has expired',
+            headers={'WWW-Authenticate': 'Bearer'},
+        )
+    except InvalidTokenError:
         raise credentials_exception
+
     user = session.scalar(select(User).where(User.email == subject_email))
+
+    if not user:
+        raise credentials_exception
 
     return user

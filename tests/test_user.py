@@ -16,7 +16,7 @@ def test_create_user(client):
     assert response.status_code == HTTPStatus.CREATED
 
 
-def test_read_users(client, token):
+def test_read_users(client, user, token):
     # Act:
     # Faz uma requisição GET para buscar todos os usuários.
     response = client.get(
@@ -27,9 +27,16 @@ def test_read_users(client, token):
     # Verifica se a requisição foi bem-sucedida (200).
     assert response.status_code == HTTPStatus.OK
 
-    # Verifica se a lista de usuários retornada está correta.
+    # Compara com os dados do usuário criado pela fixture,
+    # sem depender do nome gerado pela factory.
     assert response.json() == {
-        'users': [{'id': 1, 'username': 'Teste', 'email': 'Teste@teste.com'}],
+        'users': [
+            {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+            }
+        ],
     }
 
 
@@ -89,11 +96,11 @@ def test_delete_user(client, user, token):
 
 # Teste para verificar o comportamento da API quando
 # tentamos excluir um usuário que não existe.
-def test_delete_user2(client):
-    # Act:
-    # Tenta excluir o usuário de ID 2.
-    response = client.delete('/user/2')
+def test_delete_user_wrong_user(client, other_user, token):
+    response = client.delete(
+        f'/users/{other_user.id}',
+        headers={'Authorization': f'Bearer {token}'},
+    )
 
-    # Assert:
-    # Espera receber 404 (Not Found).
-    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert response.json() == {'detail': 'Not enough permissions'}
