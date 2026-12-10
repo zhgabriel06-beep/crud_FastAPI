@@ -1,4 +1,4 @@
-# FastAPI Zero 
+# FastAPI Zero
 
 Projeto de uma API REST desenvolvida com Python e FastAPI para praticar o desenvolvimento Back-End.
 
@@ -47,4 +47,4 @@ Projeto desenvolvido para praticar a criação de APIs, operações CRUD, valida
 
 ---
 
-Desenvolvido por Gabriel Silva.
+Desenvolvido por Gabriel Dev.

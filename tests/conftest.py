@@ -8,6 +8,8 @@ from datetime import datetime
 import pytest
 from factory.base import Factory
 from factory.declarations import LazyAttribute, Sequence
+from factory.faker import Faker
+from factory.fuzzy import FuzzyChoice
 
 # Permite testar a aplicação FastAPI sem precisar iniciar um servidor.
 from fastapi.testclient import TestClient
@@ -24,8 +26,19 @@ from fast_zero.app import app
 # User: modelo da tabela de usuários.
 # table_registry: registro que armazena os metadados das tabelas.
 from fast_zero.database import get_session
-from fast_zero.models import User, table_registry
+from fast_zero.models import Todo, TodoState, User, table_registry
 from fast_zero.security import get_password_hash
+
+
+class TodoFactory(Factory):
+    class Meta:
+        model = Todo
+
+    title = Faker('text')
+    description = Faker('text')
+    # Sorteia um dos valores do enum TodoState.
+    state = FuzzyChoice(TodoState)
+    user_id = 1
 
 
 class UserFactory(Factory):
@@ -56,8 +69,6 @@ def client(session: Session):
 @pytest.fixture
 def session():
     # Cria um banco SQLite em memória.
-    # ATENÇÃO: o correto é ':memory:' (com dois-pontos no final).
-    # Sem o ':' final, o SQLite cria um arquivo chamado ':memory' no disco.
     engine = create_engine(
         'sqlite:///:memory:',
         connect_args={'check_same_thread': False},
@@ -93,6 +104,8 @@ def mock_db_time(model=User, time=datetime(2026, 1, 1)):
         # No insert, os DOIS campos recebem a data falsa.
         if hasattr(target, 'created_at'):
             target.created_at = time
+        if hasattr(target, 'updated_at'):
+            target.updated_at = time
 
     # Hook de UPDATE: roda antes de um registro existente ser alterado.
     # Aqui mexemos SÓ no updated_at: o created_at deve continuar intacto,
