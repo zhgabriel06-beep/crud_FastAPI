@@ -5,6 +5,7 @@ from contextlib import contextmanager
 # Importa datetime para trabalhar com datas e horários.
 from datetime import datetime
 
+import psycopg
 import pytest
 from factory.base import Factory
 from factory.declarations import LazyAttribute, Sequence
@@ -16,10 +17,11 @@ from fastapi.testclient import TestClient
 
 # create_engine: cria a conexão com o banco de dados.
 # event: permite executar funções em determinados eventos do SQLAlchemy.
-from sqlalchemy import StaticPool, create_engine, event
+from sqlalchemy import create_engine, event
 
 # Session: gerencia as operações com o banco de dados.
 from sqlalchemy.orm import Session
+from testcontainers.postgres import PostgresContainer
 
 from fast_zero.app import app
 
@@ -65,33 +67,25 @@ def client(session: Session):
     app.dependency_overrides.clear()
 
 
-# Fixture que cria uma sessão de banco de dados para cada teste.
-@pytest.fixture
-def session():
-    # Cria um banco SQLite em memória.
-    engine = create_engine(
-        'sqlite:///:memory:',
-        connect_args={'check_same_thread': False},
-        poolclass=StaticPool,
-    )
+@pytest.fixture(scope='session')
+def engine():
+    with PostgresContainer('postgres:17', driver='psycopg') as postgres:
+        _engine = create_engine(postgres.get_connection_url())
+        yield _engine
+        _engine.dispose()
 
-    # Cria todas as tabelas definidas no table_registry.
+
+# Cria as tabelas antes de cada teste e apaga depois.
+@pytest.fixture
+def session(engine):
     table_registry.metadata.create_all(engine)
 
-    # Abre uma sessão com o banco. O yield entrega a sessão ao teste
-    # e pausa a fixture até o teste terminar.
     with Session(engine) as session:
         yield session
 
-    # Depois que o teste termina, remove todas as tabelas.
     table_registry.metadata.drop_all(engine)
 
 
-# Transforma a função em um gerenciador de contexto,
-# permitindo usar: with mock_db_time(User) as time: ...
-#
-# model: a classe (tabela) que vai receber os listeners. Padrão: User.
-# time: a data fixa que será gravada nos campos de data.
 @contextmanager
 def mock_db_time(model=User, time=datetime(2026, 1, 1)):
 
